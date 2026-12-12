@@ -4,10 +4,13 @@ version = "0.1.0"
 description = "A live flight tracking board on a HUB75E driven by a Raspberry Pi"
 readme = "README.md"
 authors = [
-    { name = "Jack Stanton", website = "jackstanton.dev" }
+    { name = "Jack Stanton" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+]
 
 [project.scripts]
 flightboard = "flightboard:main"
