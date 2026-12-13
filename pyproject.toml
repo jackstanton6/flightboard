@@ -11,6 +11,7 @@ dependencies = [
     "luma-oled>=3.16.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
+    "rgbmatrix",
 ]
 
 [project.scripts]
@@ -19,3 +20,6 @@ flightboard = "flightboard:main"
 [build-system]
 requires = ["uv_build>=0.13.14,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+rgbmatrix = { git = "https://github.com/hzeller/rpi-rgb-led-matrix", rev = "0669a0e0257104a5da40d41aa81b5b07ebdac209" }

@@ -83,15 +83,26 @@ def startup_sequence(display: Display) -> None:
     sleep(1)
 
 def run(display: Display) -> None:
-    lat = os.getenv("TRACK_CENTER_LAT") if os.getenv("TRACK_CENTER_LAT") is not (None or "none") else os.getenv("AIRPORT_LAT")
-    lon = os.getenv("TRACK_CENTER_LON") if os.getenv("TRACK_CENTER_LON") is not (None or "none") else os.getenv("AIRPORT_LON")
-    radius = os.getenv("TRACK_RADIUS") if os.getenv("TRACK_RADIUS") is not (None or "none") else 8
+    def env(name, cast=str, default=None):
+        val = os.getenv(name)
+        if val is None or val.strip().lower() in ("", "none", "null"):
+            return default
+        try:
+            return cast(val.strip())
+        except ValueError:
+            raise ValueError(f"Env var {name}={val!r} is not a valid {cast.__name__}")
+
+    lat = env("TRACK_CENTER_LAT", float, env("AIRPORT_LAT", float))
+    lon = env("TRACK_CENTER_LON", float, env("AIRPORT_LON", float))
+    radius = env("TRACK_RADIUS", int, 8)
+    seconds = env("POLLING_SECONDS", int, 1)
     if (lat is None or lon is None or radius is None): raise ValueError("ENV NOT SET")
-    for flight in polling_instance(lat=lat, lon=lon, radius=radius, seconds=2):
+    for flight in polling_instance(lat=lat, lon=lon, radius=radius, seconds=seconds):
         display.clear()
         display.add_text(flight["flight"], (0,0))
         display.add_text(flight["t"], (0,10))
-        display.add_text(f'{flight["dst"] * 1.852} km, {flight["alt_baro"]} ft', (0, 20))
+        display.add_text(flight["route"], (0,20))
+        display.add_text(f'{flight["dst"] * 1.852} km, {flight["alt_baro"]} ft', (0, 30))
         display.show()
 
 def main() -> None:
