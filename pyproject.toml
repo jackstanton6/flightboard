@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "luma-oled>=3.16.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
 ]
