@@ -7,53 +7,35 @@ from time import sleep
 
 RADIUS_KM = 8
 
-def get_flights_in_bounds(lat, lon, radius: int = RADIUS_KM):
-    url = f"https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{dist}"
-
-    headers = {
-        'Accept': 'application/json'
-    }
+def get_flights_in_bounds(lat, lon, radius: int = RADIUS_KM) -> list:
+    url = f"https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{radius}"
 
     try:
-        response = requests.get(url, headers=headers)
+        response = requests.get(url)
         logging.info(f"Response code: {response.status_code}")
         logging.info(f"Response: {response.content}")
     except Exception as e:
         logging.info(f'Error: {e}')
         exit(0)
 
-    flights = json.loads(response.content)["data"]
+    flights = sorted(
+        (f for f in json.loads(response.content)["ac"]
+        if isinstance(f.get("alt_baro"), (int, float)) and f["alt_baro"] >= 100),
+        key=lambda flight: flight["dst"], reverse=False
+    )
 
-    for flight in flights:
-        flight["distance_from_center"] = calculate_distance_haversine(flight['lat'], flight['lon'], a_lat=CENTER_LAT, a_lon=CENTER_LON)
-        flight["distance_from_airport"] = calculate_distance_haversine(flight['lat'], flight['lon'], a_lat=a_lat, a_lon=a_lon)
+    if len(flights) == 0 and radius < 250:
+        sleep(1.5)
+        flights = get_flights_in_bounds(lat, lon, 250)
 
     return flights
 
 def polling_instance(lat, lon, radius, seconds):
+    next_radius = radius
     while True:
         flights = get_flights_in_bounds(lat, lon, radius)
+        if len(flights) == 0:
+            yield None
+        else:
+            yield flights[-1]
         sleep(seconds)
-
-def calculate_distance_haversine(f_lat, f_lon, a_lat, a_lon) -> float:
-    R = 6371.0 # radius of earth
-
-    f_lat_rad = math.radians(f_lat)
-    f_lon_rad = math.radians(f_lon)
-    a_lat_rad = math.radians(a_lat)
-    a_lon_rad = math.radians(a_lon)
-
-    d_lat = a_lat_rad - f_lat_rad
-    d_lon = a_lon_rad - f_lon_rad
-
-    a = (
-        math.sin(d_lat / 2) ** 2 +
-        math.cos(f_lat_rad) * math.cos(a_lat_rad) *
-        math.sin(d_lon / 2) ** 2
-    )
-
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-
-    distance = R * c
-
-    return round(distance, 2)
