@@ -68,3 +68,26 @@ def polling_instance(lat, lon, radius, seconds):
             flight["route"] = get_route(flight["flight"])
             yield flight
         sleep(seconds)
+
+def calculate_distance_haversine(f_lat, f_lon, a_lat, a_lon) -> float:
+    R = 6371.0 # radius of earth
+
+    f_lat_rad = math.radians(f_lat)
+    f_lon_rad = math.radians(f_lon)
+    a_lat_rad = math.radians(a_lat)
+    a_lon_rad = math.radians(a_lon)
+
+    d_lat = a_lat_rad - f_lat_rad
+    d_lon = a_lon_rad - f_lon_rad
+
+    a = (
+        math.sin(d_lat / 2) ** 2 +
+        math.cos(f_lat_rad) * math.cos(a_lat_rad) *
+        math.sin(d_lon / 2) ** 2
+    )
+
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+    distance = R * c
+
+    return round(distance, 2)

@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from time import sleep
 from importlib.metadata import version
 from .libraries.display_handling import Display
-from .libraries.flight_tracking import polling_instance
+from .libraries.flight_tracking import polling_instance, calculate_distance_haversine
 
 def initialise() -> Display:
     parser = argparse.ArgumentParser(description="flightboard options")
@@ -54,13 +54,14 @@ def startup_sequence(display: Display) -> None:
 
     display.add_text('FlightBoard', (0, 0))
     display.add_text('by Jack Stanton', (0, 10))
+    display.add_text(f'FlightBoard {version}', (0, 50))
     display.show()
 
     sleep(2)
 
     display.clear()
-    display.add_text('Connecting to', (0, 0))
-    display.add_text('network...', (0, 10))
+    display.add_text('Checking', (0, 0))
+    display.add_text('connection...', (0, 10))
     display.add_text(f'FlightBoard {version}', (0, 50))
     display.show()
 
@@ -100,15 +101,22 @@ def run(display: Display) -> None:
 
     lat = env("TRACK_CENTER_LAT", float, env("AIRPORT_LAT", float))
     lon = env("TRACK_CENTER_LON", float, env("AIRPORT_LON", float))
+    a_lat = env("AIRPORT_LAT", float)
+    a_lon =  env("AIRPORT_LON", float)
     radius = env("TRACK_RADIUS", int, 8)
     seconds = env("POLLING_SECONDS", int, 1)
+    available_logos = os.listdir("assets")
     if (lat is None or lon is None or radius is None): raise ValueError("ENV NOT SET")
     for flight in polling_instance(lat=lat, lon=lon, radius=radius, seconds=seconds):
+        callsign = flight["flight"]
+        icao = flight["flight"][:3]
+        logo_available = f"{icao}.txt" in available_logos
         display.clear()
-        display.add_text(flight["flight"], (0,0))
-        display.add_text(flight["t"], (0,10))
-        display.add_text(flight["route"], (0,20))
-        display.add_text(f'{round(flight["dst"] * 1.852, 4)} km, {flight["alt_baro"]} ft', (0, 30 if flight["route"] != "" else 20))
+        if logo_available: display.add_bytes_image(f"assets/{icao}.txt", (0,0))
+        display.add_text(flight["flight"], (0 if not logo_available else 40, 0))
+        display.add_text(flight["t"], (0 if not logo_available else 40, 10))
+        display.add_text(flight["route"], (0 if not logo_available else 40, 20))
+        display.add_text(f'{calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)} km, {flight["alt_baro"]} ft', (0 if not logo_available else 40, 30 if flight["route"] != "" else 20))
         display.show()
 
 def main() -> None:
