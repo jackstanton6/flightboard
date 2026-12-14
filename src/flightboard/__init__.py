@@ -9,6 +9,9 @@ from importlib.metadata import version
 from .libraries.display_handling import Display
 from .libraries.flight_tracking import polling_instance, calculate_distance_haversine
 
+LOGO_ON_X = 32
+LOGO_OFF_X = 0
+
 def initialise() -> Display:
     parser = argparse.ArgumentParser(description="flightboard options")
     parser.add_argument("-o", "--output", choices=["terminal", "ssd1306", "hub75e"], default="terminal", help="Where to display flight tracking info.")
@@ -113,10 +116,10 @@ def run(display: Display) -> None:
         logo_available = f"{icao}.txt" in available_logos
         display.clear()
         if logo_available: display.add_bytes_image(f"assets/{icao}.txt", (0,0))
-        display.add_text(flight["flight"], (0 if not logo_available else 40, 0))
-        display.add_text(flight["t"], (0 if not logo_available else 40, 10))
-        display.add_text(flight["route"], (0 if not logo_available else 40, 20))
-        display.add_text(f'{calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)} km, {flight["alt_baro"]} ft', (0 if not logo_available else 40, 30 if flight["route"] != "" else 20))
+        display.add_text(flight["flight"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 0))
+        display.add_text(flight["t"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 10))
+        display.add_text(flight["route"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 20))
+        display.add_text(f'{calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)} km, {flight["alt_baro"]} ft', (LOGO_OFF_X if not logo_available else LOGO_ON_X, 30 if flight["route"] != "" else 20))
         display.show()
 
 def main() -> None:
