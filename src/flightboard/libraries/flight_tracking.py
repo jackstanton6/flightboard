@@ -7,6 +7,7 @@ import re
 from time import sleep
 
 AIRLINE_CALLSIGN = re.compile(r"^[A-Z]{3}\d")
+ROUTE_CACHE = {}
 
 def _is_airline(f):
     callsign = f.get("flight", "").strip()
@@ -37,6 +38,8 @@ def get_flights_in_bounds(lat, lon, radius: int = 8) -> list:
     return flights
 
 def get_route(callsign: str) -> str:
+    if callsign in ROUTE_CACHE: return ROUTE_CACHE[callsign]
+
     url = f"https://api.adsbdb.com/v0/callsign/{callsign}"
 
     try:
@@ -49,12 +52,12 @@ def get_route(callsign: str) -> str:
 
     content = json.loads(response.content).get("response")
     
-    if (content == "unknown callsign"):
-        return ""
+    if (content == "unknown callsign"): return ""
     
     content = content.get("flightroute")
 
-    return f"{content.get("origin").get("icao_code")}-{content.get("destination").get("icao_code")}"
+    ROUTE_CACHE[callsign] = f"{content.get("origin").get("icao_code")}-{content.get("destination").get("icao_code")}"
+    return ROUTE_CACHE[callsign]
 
 def polling_instance(lat, lon, radius, seconds):
     next_radius = radius
