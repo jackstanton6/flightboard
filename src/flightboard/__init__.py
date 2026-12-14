@@ -15,13 +15,19 @@ def initialise() -> Display:
     args = parser.parse_args()
     #os.environ["OUTPUT"] = args.output
 
+    LOG_FILE = "flightboard.log"
+
     handler = RotatingFileHandler(
-        "flightboard.log",
-        mode="w", 
+        LOG_FILE,
         maxBytes=5 * 1024 * 1024,  # 5 MB
-        backupCount=3,
+        backupCount=2,             # keeps flightboard.log.1 and flightboard.log.2
         encoding="utf-8",
+        delay=True,                # don't open the file until the first log write
     )
+
+    # Start each run with a fresh log; the previous run moves to .1, the old .1 to .2
+    if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > 0:
+        handler.doRollover()
 
     logging.basicConfig(
         level=logging.INFO,
@@ -102,7 +108,7 @@ def run(display: Display) -> None:
         display.add_text(flight["flight"], (0,0))
         display.add_text(flight["t"], (0,10))
         display.add_text(flight["route"], (0,20))
-        display.add_text(f'{flight["dst"] * 1.852} km, {flight["alt_baro"]} ft', (0, 30))
+        display.add_text(f'{round(flight["dst"] * 1.852, 4)} km, {flight["alt_baro"]} ft', (0, 30 if flight["route"] != "" else 20))
         display.show()
 
 def main() -> None:

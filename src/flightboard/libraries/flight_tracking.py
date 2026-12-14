@@ -3,11 +3,17 @@ import logging
 import json
 import math
 import os
+import re
 from time import sleep
 
-RADIUS_KM = 8
+AIRLINE_CALLSIGN = re.compile(r"^[A-Z]{3}\d")
 
-def get_flights_in_bounds(lat, lon, radius: int = RADIUS_KM) -> dict:
+def _is_airline(f):
+    callsign = f.get("flight", "").strip()
+    military = f.get("dbFlags", 0) & 1
+    return bool(AIRLINE_CALLSIGN.match(callsign)) and not military
+
+def get_flights_in_bounds(lat, lon, radius: int = 8) -> list:
     url = f"https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{radius}"
 
     try:
@@ -20,7 +26,7 @@ def get_flights_in_bounds(lat, lon, radius: int = RADIUS_KM) -> dict:
 
     flights = sorted(
         (f for f in json.loads(response.content)["ac"]
-        if isinstance(f.get("alt_baro"), (int, float)) and f["alt_baro"] >= 100),
+        if isinstance(f.get("alt_baro"), (int, float)) and f["alt_baro"] >= 100 and _is_airline(f)),
         key=lambda flight: flight["dst"], reverse=False
     )
 
@@ -28,7 +34,7 @@ def get_flights_in_bounds(lat, lon, radius: int = RADIUS_KM) -> dict:
         sleep(1.5)
         flights = get_flights_in_bounds(lat, lon, 250)
 
-    return flights[-1]
+    return flights
 
 def get_route(callsign: str) -> str:
     url = f"https://api.adsbdb.com/v0/callsign/{callsign}"
@@ -41,7 +47,12 @@ def get_route(callsign: str) -> str:
         logging.info(f'Error: {e}')
         exit(0)
 
-    content = json.loads(response.content).get("response").get("flightroute")
+    content = json.loads(response.content).get("response")
+    
+    if (content == "unknown callsign"):
+        return ""
+    
+    content = content.get("flightroute")
 
     return f"{content.get("origin").get("icao_code")}-{content.get("destination").get("icao_code")}"
 
@@ -52,7 +63,7 @@ def polling_instance(lat, lon, radius, seconds):
         if len(flights) == 0:
             yield None
         else:
-            flight = flights[-1]
+            flight = flights[0]
             flight["flight"] = flight["flight"].replace(" ", "")
             flight["route"] = get_route(flight["flight"])
             yield flight
