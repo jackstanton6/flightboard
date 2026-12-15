@@ -89,6 +89,8 @@ uv run flightboard -o hub75e --hardware_pulsing
 
 `--no-hardware-pulsing` for running without sudo, disables the use of hardware timing registers.
 
+`--enable-response-logging` for enabling logging all responses, can slow down refresh rates
+
 `--show_refresh_rate` shows the refresh rate for the HUB75E
 
 `--refresh_rate [hz]` caps the refresh rate for the HUB75E, useful if you encounter flickering or uneven refresh rates.

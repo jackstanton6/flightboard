@@ -15,9 +15,10 @@ LOGO_OFF_X = 0
 def initialise() -> Display:
     parser = argparse.ArgumentParser(description="flightboard options")
     parser.add_argument("-o", "--output", choices=["terminal", "ssd1306", "hub75e"], default="terminal", help="Where to display flight tracking info.")
+    parser.add_argument("-s", "--show-refresh-rate", action="store_true", help="Shows the refresh rate of the HUB75E screen")
+    parser.add_argument("-r", "--refresh-rate", type=int, default=None, help="Cap the refresh rate of the HUB75E screen")
     parser.add_argument("--no-hardware-pulsing", action="store_true", help="Disable hardware pulsing to run without sudo")
-    parser.add_argument("-s", "--show_refresh_rate", action="store_true", help="Shows the refresh rate of the HUB75E screen")
-    parser.add_argument("-r", "--refresh_rate", type=int, default=None, help="Cap the refresh rate of the HUB75E screen")
+    parser.add_argument("--enable-response-logging", action="store_true", help="Enable logging all responses")
     args = parser.parse_args()
     #os.environ["OUTPUT"] = args.output
 
@@ -36,7 +37,7 @@ def initialise() -> Display:
         handler.doRollover()
 
     logging.basicConfig(
-        level=logging.INFO,
+        level=logging.INFO if args.response_logging else logging.ERROR,
         format="%(asctime)s [%(levelname)s] - %(message)s",
         handlers=[handler],
     )

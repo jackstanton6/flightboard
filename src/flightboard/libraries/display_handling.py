@@ -47,6 +47,10 @@ class Display:
             options.gpio_slowdown = 2
             options.row_address_type = 0
 
+            options.pwm_bits = 7
+            options.pwm_lsb_nanoseconds = 100
+            options.pwm_dither_bits = 1
+
             # return to the original user after GPIO initialisation
             if os.geteuid() == 0 and "SUDO_UID" in os.environ:
                 options.drop_priv_user = os.environ["SUDO_UID"]
