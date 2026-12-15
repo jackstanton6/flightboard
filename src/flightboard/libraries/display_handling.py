@@ -74,26 +74,29 @@ class Display:
         elif (self.output == "hub75e"): self._draw.text(position, text, fill=colour)
 
     @staticmethod
-    def _load_bitmap(path: str) -> Image.Image:
+    def _load_bitmap(path: str, rotation: float = 0) -> tuple[Image.Image, str]:
         with open(path, "r", encoding="utf-8") as f:
-            text = f.read()
+            colour = f.readline().strip()
+            rows = [
+                bytes(int(h, 16) for h in re.findall(r'0x([0-9a-fA-F]{2})', line))
+                for line in f if line.strip()
+            ]
 
-        size = re.search(r'(\d+)\s*x\s*(\d+)\s*px', text)
-        if size is None:
-            raise ValueError(f"{path}: no 'WxHpx' size comment found")
-        width, height = int(size.group(1)), int(size.group(2))
+        if not rows or not rows[0]:
+            raise ValueError(f"{path}: no bitmap data found")
 
-        text = re.sub(r'//.*', '', text)  # drop comments so e.g. "10x10px" isn't read as 0x10
-        data = bytes(int(h, 16) for h in re.findall(r'0x([0-9a-fA-F]{2})', text))
+        width = len(rows[0]) * 8
+        height = len(rows)
 
-        expected = (width + 7) // 8 * height
-        if len(data) != expected:
-            raise ValueError(f"{path}: got {len(data)} bytes, expected {expected} for {width}x{height}")
+        if any(len(row) != len(rows[0]) for row in rows):
+            raise ValueError(f"{path}: inconsistent row lengths")
 
-        return Image.frombytes('1', (width, height), data)
+        data = b''.join(rows)
+        return Image.frombytes('1', (width, height), data), colour
 
-    def add_bytes_image(self, file: str, position = (0,0), colour: str = "white"):
-        icon = self._load_bitmap(file)
+    def add_bytes_image(self, file: str, position = (0,0), colour: str | None = None):
+        icon, _colour = self._load_bitmap(file)
+        colour = _colour if colour is None else colour
 
         if (self.output == "terminal"):
             for y in range(icon.height):
