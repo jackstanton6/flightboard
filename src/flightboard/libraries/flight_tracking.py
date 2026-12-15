@@ -12,7 +12,6 @@ ROUTE_CACHE = {}
 def _is_airline(f):
     callsign = f.get("flight", "").strip()
     military = f.get("dbFlags", 0) & 1
-    noncom = ["POL", ]
     return bool(AIRLINE_CALLSIGN.match(callsign)) and not military
 
 def get_flights_in_bounds(lat, lon, radius: int = 8) -> list:
@@ -33,7 +32,7 @@ def get_flights_in_bounds(lat, lon, radius: int = 8) -> list:
     )
 
     if len(flights) == 0 and radius < 250:
-        sleep(1.5)
+        sleep(1.25)
         flights = get_flights_in_bounds(lat, lon, 250)
 
     return flights

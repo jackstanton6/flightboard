@@ -1,6 +1,6 @@
 [project]
 name = "flightboard"
-version = "0.1.0"
+version = "1.0.0"
 description = "A live flight tracking board on a HUB75E driven by a Raspberry Pi"
 readme = "README.md"
 authors = [
