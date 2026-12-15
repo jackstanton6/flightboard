@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+from datetime import datetime
 from time import sleep, strftime
 
 AIRLINE_CALLSIGN = re.compile(r"^(?!POL|CFH)[A-Z]{3}\d")
@@ -70,7 +71,8 @@ def polling_instance(lat, lon, radius, seconds):
             flight["flight"] = flight["flight"].replace(" ", "")
             flight["route"] = get_route(flight["flight"])
             yield flight
-        sleep(seconds)
+        current_hour = datetime.now().hour
+        sleep(seconds if 6 <= current_hour < 23 else seconds * 5)
 
 def calculate_distance_haversine(f_lat, f_lon, a_lat, a_lon) -> float:
     R = 6371.0 # radius of earth

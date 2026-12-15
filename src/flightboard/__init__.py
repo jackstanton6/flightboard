@@ -37,7 +37,7 @@ def initialise() -> Display:
         handler.doRollover()
 
     logging.basicConfig(
-        level=logging.INFO if args.response_logging else logging.ERROR,
+        level=logging.INFO if args.enable_response_logging else logging.ERROR,
         format="%(asctime)s [%(levelname)s] - %(message)s",
         handlers=[handler],
     )
