@@ -15,7 +15,7 @@ LOGO_OFF_X = 0
 def initialise() -> Display:
     parser = argparse.ArgumentParser(description="flightboard options")
     parser.add_argument("-o", "--output", choices=["terminal", "ssd1306", "hub75e"], default="terminal", help="Where to display flight tracking info.")
-    parser.add_argument("-h", "--hardware_pulsing", action="store_true", help="Activate hardware pulsing for the HUB75E")
+    parser.add_argument("--no-hardware-pulsing", action="store_true", help="Disable hardware pulsing to run without sudo")
     parser.add_argument("-s", "--show_refresh_rate", action="store_true", help="Shows the refresh rate of the HUB75E screen")
     parser.add_argument("-r", "--refresh_rate", type=int, default=None, help="Cap the refresh rate of the HUB75E screen")
     args = parser.parse_args()
@@ -45,7 +45,7 @@ def initialise() -> Display:
     
     display = Display(
         args.output, 
-        hardware_pulsing=args.hardware_pulsing, 
+        hardware_pulsing=not args.no_hardware_pulsing,
         show_refresh_rate=args.show_refresh_rate, 
         max_refresh=args.refresh_rate
     )
@@ -80,9 +80,8 @@ def startup_sequence(display: Display) -> None:
         response = requests.get("https://gist.githubusercontent.com/RuiSantosdotme/9e834367f02c198bc6474938e4e3bb0d/raw/de66b26a95fc2d0b7620a43b49e57607bd4348e3/url.txt")
         logging.info(f"Response code: {response.status_code}")
         logging.info(f"Response content: {response.content}")
-    except Exception as e:
-        logging.info(f"Error occured: {str(e)}")
-        logging.info('An error occurred during the request:', str(e))
+    except Exception:
+        logging.exception("Flightboard startup connection check failed")
         display.clear()
         display.add_text('Connection fail.', (0, 0))
         display.add_text('Exiting...', (0, 10))

@@ -2,6 +2,7 @@ from pickle import NONE
 from requests.compat import str
 import logging
 import re
+import os
 from PIL import Image, ImageDraw
 
 class Display:
@@ -36,20 +37,26 @@ class Display:
             options.hardware_mapping = "regular"
 
             # optional, False means better performance but requires you to use sudo/root to run, True avoids sudo but may lead to worse performance
-            options.disable_hardware_pulsing = hardware_pulsing
+            options.disable_hardware_pulsing = not hardware_pulsing
             options.show_refresh_rate = show_refresh_rate
             
-            options.limit_refresh_rate_hz = max_refresh
+            if max_refresh is not None: options.limit_refresh_rate_hz = max_refresh
 
             # display settings
             options.brightness = 25
             options.gpio_slowdown = 2
             options.row_address_type = 0
 
+            # return to the original user after GPIO initialisation
+            if os.geteuid() == 0 and "SUDO_UID" in os.environ:
+                options.drop_priv_user = os.environ["SUDO_UID"]
+                options.drop_priv_group = os.environ["SUDO_GID"]
+
             # initialise matrix and double buffering
             self._matrix = rgbmatrix.RGBMatrix(options=options)
             self._canvas = self._matrix.CreateFrameCanvas()
             self._buffer = Image.new("RGB", size, "black")
+
         self._draw = ImageDraw.Draw(self._buffer)
 
 

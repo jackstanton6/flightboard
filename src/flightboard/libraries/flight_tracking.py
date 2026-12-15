@@ -4,7 +4,7 @@ import json
 import math
 import os
 import re
-from time import sleep
+from time import sleep, strftime
 
 AIRLINE_CALLSIGN = re.compile(r"^(?!POL|CFH)[A-Z]{3}\d")
 ROUTE_CACHE = {}
@@ -62,6 +62,7 @@ def get_route(callsign: str) -> str:
 def polling_instance(lat, lon, radius, seconds):
     while True:
         flights = get_flights_in_bounds(lat, lon, radius)
+        with open("airlines.log", "a") as log: print(strftime("%Y-%m-%dT%H:%M:%S%z"), *(f["flight"].strip()[:3] for f in flights), file=log)
         if len(flights) == 0:
             yield None
         else:

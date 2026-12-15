@@ -54,7 +54,7 @@ To use a HUB75E, you must wire up the matrix's input pins to your Pi's GPIO.
 * CLK, LAT, OE → Pins 11, 7, 12
 * GND → Pins 6 and 14
 
-<img src="hub75e.svg" alt="HUB75E Pinout" width="320" />
+<img src="assets/hub75e.svg" alt="HUB75E Pinout" width="320" />
 
 > [!IMPORTANT]
 > This diagram assumes HUB75E pin 4 is GND and pin 8 is E.
@@ -87,7 +87,7 @@ uv run flightboard -o hub75e --hardware_pulsing
 
 #### Options
 
-`--hardware_pulsing` for running without sudo, disables the use of hardware timing registers.
+`--no-hardware-pulsing` for running without sudo, disables the use of hardware timing registers.
 
 `--show_refresh_rate` shows the refresh rate for the HUB75E
 
