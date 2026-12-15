@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="520" height="488" viewBox="0 0 520 488"
+     font-family="Arial,sans-serif" text-anchor="middle"
+     font-weight="bold" font-size="20" fill="#142c43">
+
+  <rect width="520" height="488" rx="16" fill="#f6f9fc"/>
+
+  <text x="260" y="42" font-size="26">HUB75E Input</text>
+  <text x="260" y="69" font-size="16"
+        font-weight="normal" fill="#41566b">
+    Outer numbers are physical Raspberry Pi pins
+  </text>
+
+  <!-- Connector -->
+  <rect x="203" y="92" width="114" height="374"
+        rx="12" fill="#142c43"/>
+
+  <!-- Connection lines -->
+  <g stroke="#b9cbd7" stroke-width="2" stroke-dasharray="31 145">
+    <path d="M157 118h207 M157 164h207
+             M157 210h207 M157 256h207
+             M157 302h207 M157 348h207
+             M157 394h207 M157 440h207"/>
+  </g>
+
+  <!-- Raspberry Pi physical pins -->
+  <g fill="#007565">
+    <text x="55" y="125">Pi 23<tspan x="465">Pi 13</tspan></text>
+    <text x="55" y="171">Pi 26<tspan x="465">Pi 6</tspan></text>
+    <text x="55" y="217">Pi 24<tspan x="465">Pi 21</tspan></text>
+    <text x="55" y="263">Pi 19<tspan x="465">Pi 10</tspan></text>
+    <text x="55" y="309">Pi 15<tspan x="465">Pi 16</tspan></text>
+    <text x="55" y="355">Pi 18<tspan x="465">Pi 22</tspan></text>
+    <text x="55" y="401">Pi 11<tspan x="465">Pi 7</tspan></text>
+    <text x="55" y="447">Pi 12<tspan x="465">Pi 14</tspan></text>
+  </g>
+
+  <!-- Signal names -->
+  <g>
+    <text x="122" y="125">R1<tspan x="398">G1</tspan></text>
+    <text x="122" y="171">B1<tspan x="398">GND</tspan></text>
+    <text x="122" y="217">R2<tspan x="398">G2</tspan></text>
+    <text x="122" y="263">B2<tspan x="398">E</tspan></text>
+    <text x="122" y="309">A<tspan x="398">B</tspan></text>
+    <text x="122" y="355">C<tspan x="398">D</tspan></text>
+    <text x="122" y="401">CLK<tspan x="398">LAT</tspan></text>
+    <text x="122" y="447">OE<tspan x="398">GND</tspan></text>
+  </g>
+
+  <!-- HUB75E pin numbers -->
+  <g fill="white">
+    <text x="235" y="125">1<tspan x="285">2</tspan></text>
+    <text x="235" y="171">3<tspan x="285">4</tspan></text>
+    <text x="235" y="217">5<tspan x="285">6</tspan></text>
+    <text x="235" y="263">7<tspan x="285">8</tspan></text>
+    <text x="235" y="309">9<tspan x="285">10</tspan></text>
+    <text x="235" y="355">11<tspan x="285">12</tspan></text>
+    <text x="235" y="401">13<tspan x="285">14</tspan></text>
+    <text x="235" y="447">15<tspan x="285">16</tspan></text>
+  </g>
+</svg>

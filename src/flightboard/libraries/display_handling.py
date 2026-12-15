@@ -1,9 +1,7 @@
+from pickle import NONE
 from requests.compat import str
 import logging
 import re
-import rgbmatrix
-from luma.core.interface.serial import i2c
-from luma.oled.device import ssd1306
 from PIL import Image, ImageDraw
 
 class Display:
@@ -11,29 +9,58 @@ class Display:
         self,
         output: str,
         pins: dict = {'sda': 2, 'scl': 3, 'default': True}, # GPIO 2, GPIO 3
-        size: tuple = (128,64)
+        size: tuple = (128,64),
+        max_refresh: int | None = None,
+        hardware_pulsing: bool = False,
+        show_refresh_rate: bool = True
     ):
         self.output = output
         self.pins = pins
         self.size = size
-        if (self.output == "ssd1306"):
+        if self.output == "terminal": return
+        elif (self.output == "ssd1306"):
+            from luma.core.interface.serial import i2c
+            from luma.oled.device import ssd1306
             self._ssd_serial = i2c(port=1, address=0x3C)
             self._ssd_device = ssd1306(self._ssd_serial, width=128, height=64)
             self._buffer = Image.new("1", size, "black")
-            self._draw = ImageDraw.Draw(self._buffer)
-        elif (self.output == "hub75e"): raise NotImplementedError("HUB75E hasn't been implemented yet.")
+        elif (self.output == "hub75e"): 
+            import rgbmatrix
+            options = rgbmatrix.RGBMatrixOptions()
+            options.cols = size[0]
+            options.rows = size[1]
+
+            # single matrix
+            options.chain_length = 1
+            options.parallel = 1
+            options.hardware_mapping = "regular"
+
+            # optional, False means better performance but requires you to use sudo/root to run, True avoids sudo but may lead to worse performance
+            options.disable_hardware_pulsing = hardware_pulsing
+            options.show_refresh_rate = show_refresh_rate
+            
+            options.limit_refresh_rate_hz = max_refresh
+
+            # display settings
+            options.brightness = 25
+            options.gpio_slowdown = 2
+            options.row_address_type = 0
+
+            # initialise matrix and double buffering
+            self._matrix = rgbmatrix.RGBMatrix(options=options)
+            self._canvas = self._matrix.CreateFrameCanvas()
+            self._buffer = Image.new("RGB", size, "black")
+        self._draw = ImageDraw.Draw(self._buffer)
+
 
     def clear(self):
         if (self.output == "terminal"): print("\033c", end="", flush=True)
-        elif (self.output == "ssd1306"): 
-            self._draw.rectangle([(0, 0), self.size], fill="black")
-            self.show()
-        elif (self.output == "hub75e"): raise NotImplementedError("HUB75E hasn't been implemented yet.")
+        elif (self.output in ("ssd1306", "hub75e")): self._draw.rectangle([(0, 0), self.size], fill="black")
     
-    def add_text(self, text: str, position = (0,0)):
+    def add_text(self, text: str, position = (0,0), colour: str ="white"):
         if (self.output == "terminal"): print(text)
         elif (self.output == "ssd1306"): self._draw.text(position, text, fill="white")
-        elif (self.output == "hub75e"): raise NotImplementedError("HUB75E hasn't been implemented yet.")
+        elif (self.output == "hub75e"): self._draw.text(position, text, fill=colour)
 
     @staticmethod
     def _load_bitmap(path: str) -> Image.Image:
@@ -54,17 +81,18 @@ class Display:
 
         return Image.frombytes('1', (width, height), data)
 
-    def add_bytes_image(self, file: str, position = (0,0)):
+    def add_bytes_image(self, file: str, position = (0,0), colour: str = "white"):
         icon = self._load_bitmap(file)
 
         if (self.output == "terminal"):
             for y in range(icon.height):
                 print("".join("█" if icon.getpixel((x, y)) else " " for x in range(icon.width)))
-        elif (self.output == "ssd1306"):
-            self._draw.bitmap(position, icon, fill="white")
-        elif (self.output == "hub75e"): raise NotImplementedError("HUB75E hasn't been implemented yet.")
+        elif (self.output == "ssd1306"): self._draw.bitmap(position, icon, fill="white")
+        elif (self.output == "hub75e"): self._draw.bitmap(position, icon, fill=colour)
     
     def show(self):
         # not needed for terminal
         if (self.output == "ssd1306"): self._ssd_device.display(self._buffer)
-        elif (self.output == "hub75e"): raise NotImplementedError("HUB75E hasn't been implemented yet.")
+        elif (self.output == "hub75e"):
+            self._canvas.SetImage(self._buffer)
+            self._canvas = self._matrix.SwapOnVSync(self._canvas)

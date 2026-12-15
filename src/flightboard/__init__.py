@@ -15,6 +15,9 @@ LOGO_OFF_X = 0
 def initialise() -> Display:
     parser = argparse.ArgumentParser(description="flightboard options")
     parser.add_argument("-o", "--output", choices=["terminal", "ssd1306", "hub75e"], default="terminal", help="Where to display flight tracking info.")
+    parser.add_argument("-h", "--hardware_pulsing", action="store_true", help="Activate hardware pulsing for the HUB75E")
+    parser.add_argument("-s", "--show_refresh_rate", action="store_true", help="Shows the refresh rate of the HUB75E screen")
+    parser.add_argument("-r", "--refresh_rate", type=int, default=None, help="Cap the refresh rate of the HUB75E screen")
     args = parser.parse_args()
     #os.environ["OUTPUT"] = args.output
 
@@ -40,7 +43,12 @@ def initialise() -> Display:
 
     load_dotenv()
     
-    display = Display(args.output)
+    display = Display(
+        args.output, 
+        hardware_pulsing=args.hardware_pulsing, 
+        show_refresh_rate=args.show_refresh_rate, 
+        max_refresh=args.refresh_rate
+    )
 
     print("flightboard v0.1.0")
     print("by jackstanton6")
@@ -107,19 +115,21 @@ def run(display: Display) -> None:
     a_lat = env("AIRPORT_LAT", float)
     a_lon =  env("AIRPORT_LON", float)
     radius = env("TRACK_RADIUS", int, 8)
-    seconds = env("POLLING_SECONDS", int, 1)
+    seconds = env("POLLING_SECONDS", float, 1)
     available_logos = os.listdir("assets")
     if (lat is None or lon is None or radius is None): raise ValueError("ENV NOT SET")
     for flight in polling_instance(lat=lat, lon=lon, radius=radius, seconds=seconds):
-        callsign = flight["flight"]
-        icao = flight["flight"][:3]
-        logo_available = f"{icao}.txt" in available_logos
         display.clear()
-        if logo_available: display.add_bytes_image(f"assets/{icao}.txt", (0,0))
-        display.add_text(flight["flight"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 0))
-        display.add_text(flight["t"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 10))
-        display.add_text(flight["route"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 20))
-        display.add_text(f'{calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)} km, {flight["alt_baro"]} ft', (LOGO_OFF_X if not logo_available else LOGO_ON_X, 30 if flight["route"] != "" else 20))
+        if flight is None:
+            display.add_text("No flights!")
+        else:
+            icao = flight["flight"][:3]
+            logo_available = f"{icao}.txt" in available_logos
+            if logo_available: display.add_bytes_image(f"assets/{icao}.txt", (0,0))
+            display.add_text(flight["flight"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 0))
+            display.add_text(flight["t"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 10))
+            display.add_text(flight["route"], (LOGO_OFF_X if not logo_available else LOGO_ON_X, 20))
+            display.add_text(f'{calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)} km, {flight["alt_baro"]} ft', (LOGO_OFF_X if not logo_available else LOGO_ON_X, 30 if flight["route"] != "" else 20))
         display.show()
 
 def main() -> None:

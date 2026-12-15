@@ -6,12 +6,13 @@ import os
 import re
 from time import sleep
 
-AIRLINE_CALLSIGN = re.compile(r"^[A-Z]{3}\d")
+AIRLINE_CALLSIGN = re.compile(r"^(?!POL|CFH)[A-Z]{3}\d")
 ROUTE_CACHE = {}
 
 def _is_airline(f):
     callsign = f.get("flight", "").strip()
     military = f.get("dbFlags", 0) & 1
+    noncom = ["POL", ]
     return bool(AIRLINE_CALLSIGN.match(callsign)) and not military
 
 def get_flights_in_bounds(lat, lon, radius: int = 8) -> list:
@@ -60,7 +61,6 @@ def get_route(callsign: str) -> str:
     return ROUTE_CACHE[callsign]
 
 def polling_instance(lat, lon, radius, seconds):
-    next_radius = radius
     while True:
         flights = get_flights_in_bounds(lat, lon, radius)
         if len(flights) == 0:

@@ -44,6 +44,90 @@ uv run flightboard -o ssd1306
 
 The screen should start displaying flight information.
 
+### HUB75E
+
+To use a HUB75E, you must wire up the matrix's input pins to your Pi's GPIO.
+
+* R1, G1, B1 → Pins 23, 13, 26
+* R2, G2, B2 → Pins 24, 21, 19
+* A, B, C, D, E → Pins 15, 16, 18, 22, 10
+* CLK, LAT, OE → Pins 11, 7, 12
+* GND → Pins 6 and 14
+
+<img src="hub75e.svg" alt="HUB75E Pinout" width="320" />
+
+> [!IMPORTANT]
+> This diagram assumes HUB75E pin 4 is GND and pin 8 is E.
+> Some panels swap these connections.
+> **Do not power the matrix directly from the Raspberry Pi.**
+> Use a separate regulated 5V power supply rated for your panel's
+> current requirements. Ensure the Pi and matrix share a common ground.
+
+- Connect the ribbon cable to the matrix's **INPUT** connector.
+- Check whether your panel uses pin 4 or pin 8 for the E address line.
+- HUB75E does not require I2C or SPI to be enabled.
+
+There are two ways to run flightboard on the HUB75E.
+
+#### With sudo
+
+Running with sudo allows you to make full use of the hardware timing registers, without you may experience flickering, instability or ghosting.
+
+```bash
+sudo .venv/bin/flightboard -o hub75e
+```
+
+#### Without sudo
+
+This command doesn't require sudo but may lead to degraded performance.
+
+```bash
+uv run flightboard -o hub75e --hardware_pulsing
+```
+
+#### Options
+
+`--hardware_pulsing` for running without sudo, disables the use of hardware timing registers.
+
+`--show_refresh_rate` shows the refresh rate for the HUB75E
+
+`--refresh_rate [hz]` caps the refresh rate for the HUB75E, useful if you encounter flickering or uneven refresh rates.
+
+For improved refresh rates, colour accuracy and reduced flickering,
+disable the Raspberry Pi's onboard audio, which conflicts with the
+hardware pulse generator.
+
+```bash
+sudo nano /boot/firmware/config.txt
+```
+
+Find `dtparam=audio=on` and change it to:
+
+```ini
+dtparam=audio=off
+```
+
+Save and reboot.
+
+```bash
+sudo reboot
+```
+
+On older Raspberry Pi OS versions, the configuration file may be
+located at `/boot/config.txt`.
+
 <br clear="right" />
 
-### HUB75E
+
+## Troubleshooting
+
+| Issue | Possible solution |
+|---|---|
+| Flickering | Enable hardware acceleration |
+| Random coloured pixels | Shorten GPIO wires or use a level shifter |
+| Repeated rows | Check the E address connection |
+| Scrambled image | Check the panel's row addressing configuration |
+| Blank display | Check power and ribbon cable orientation |
+
+For additional troubleshooting, see the
+[rgbmatrix documentation](https://github.com/hzeller/rpi-rgb-led-matrix#troubleshooting).
