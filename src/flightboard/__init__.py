@@ -2,6 +2,8 @@ import os
 import logging
 import argparse
 import requests
+import threading
+import time
 from logging.handlers import RotatingFileHandler
 from dotenv import load_dotenv
 from time import sleep
@@ -10,22 +12,64 @@ from .libraries.display_handling import Display
 from .libraries.flight_tracking import polling_instance, calculate_distance_haversine
 
 callsign_logging = False
+FPS = 10
+STALE_AFTER = 20
+
+class FlightState:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._flight = None
+        self._others = []
+        self._seen = 0.0
+
+    def set(self, flight, others):
+        with self._lock:
+            self._flight = flight
+            self._others = others
+            self._seen = time.monotonic()
+
+    def get(self):
+        with self._lock:
+            return self._flight, self._others, self._seen
+
+def _int_range(lo: int, hi: int):
+    def check(value: str) -> int:
+        try:
+            n = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{value!r} is not an integer")
+        if not lo <= n <= hi:
+            raise argparse.ArgumentTypeError(f"{n} is outside the allowed range {lo}-{hi}")
+        return n
+    return check
 
 def initialise() -> Display:
     global callsign_logging
-    parser = argparse.ArgumentParser(description="flightboard options")
+    global FPS
+    parser = argparse.ArgumentParser(description="flightboard options", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("-o", "--output", choices=["terminal", "ssd1306", "hub75e"], default="terminal", help="Where to display flight tracking info.")
     parser.add_argument("-s", "--show-refresh-rate", action="store_true", help="Shows the refresh rate of the HUB75E screen")
     parser.add_argument("-r", "--refresh-rate", type=int, default=None, help="Cap the refresh rate of the HUB75E screen")
-    parser.add_argument("-p", "--pwm-bits", type=int, default=7, help="Set the PWM bits, lower values lead to higher refresh rates but can have worse colours")
+    parser.add_argument("-p", "--pwm-bits", type=_int_range(1, 11), default=7, help="Set the PWM bits (1-11), lower values lead to higher refresh rates but can have worse colours")
     parser.add_argument("-l", "--pwm-lsb-nanoseconds", type=int, default=100, help="Set the LSB nanoseconds, can increase performance but lower quality/colour")
-    parser.add_argument("-b", "--brightness", type=int, default=25, help="Brightness as a percentage")
+    parser.add_argument("-b", "--brightness", type=_int_range(1, 100), default=25, help="Brightness as a percentage (1-100)")
+    parser.add_argument("--pwm-dither-bits", type=_int_range(0, 2), default=1, help="Time dithering of the lower PWM bits (0-2), higher values raise the refresh rate at the cost of colour precision")
+    parser.add_argument("--gpio-slowdown", type=_int_range(0, 5), default=2, help="Slow down GPIO writes for faster Pis or unstable panels (0-5)")
+    parser.add_argument("--hardware-mapping", choices=["regular", "regular-pi1", "adafruit-hat", "adafruit-hat-pwm", "classic", "classic-pi1"], default="regular", help="GPIO wiring layout used by the panel")
+    parser.add_argument("--row-address-type", type=_int_range(0, 4), default=0, help="Row addressing scheme (0 direct, 1 AB-addressed, 2 direct row select, 3 ABC-addressed, 4 ABC shift + DE direct)")
+    parser.add_argument("--multiplexing", type=_int_range(0, 18), default=0, help="Panel multiplexing type, 0 for none (see rgbmatrix docs for others)")
+    parser.add_argument("--scan-mode", type=int, choices=[0, 1], default=0, help="0 for progressive, 1 for interlaced")
+    parser.add_argument("--led-rgb-sequence", default="RGB", help="Colour order of the panel's LEDs, e.g. RGB, RBG, GRB")
+    parser.add_argument("--panel-type", default=None, help="Panel driver chip that needs initialisation, e.g. FM6126A or FM6127")
+    parser.add_argument("--inverse-colors", action="store_true", help="Invert colours, for panels with inverted logic")
+    parser.add_argument("-f", "--fps", type=int, default=10, help="Frames per second to render at")
     parser.add_argument("--no-hardware-pulsing", action="store_true", help="Disable hardware pulsing to run without sudo")
     parser.add_argument("--enable-response-logging", action="store_true", help="Enable logging all responses")
     parser.add_argument("--enable-callsign-logging", action="store_true", help="Enable logging all recorded callsigns")
     args = parser.parse_args()
     callsign_logging = args.enable_callsign_logging
 
+    FPS = args.fps
     LOG_FILE = "flightboard.log"
 
     handler = RotatingFileHandler(
@@ -55,7 +99,16 @@ def initialise() -> Display:
         max_refresh=args.refresh_rate,
         brightness=args.brightness,
         pwm_bits=args.pwm_bits,
-        pwm_lsb_nanoseconds=args.pwm_lsb_nanoseconds
+        pwm_lsb_nanoseconds=args.pwm_lsb_nanoseconds,
+        pwm_dither_bits=args.pwm_dither_bits,
+        gpio_slowdown=args.gpio_slowdown,
+        hardware_mapping=args.hardware_mapping,
+        row_address_type=args.row_address_type,
+        multiplexing=args.multiplexing,
+        scan_mode=args.scan_mode,
+        led_rgb_sequence=args.led_rgb_sequence,
+        panel_type=args.panel_type,
+        inverse_colors=args.inverse_colors
     )
 
     print("flightboard v0.1.0")
@@ -107,6 +160,37 @@ def startup_sequence(display: Display) -> None:
 
     sleep(1)
 
+def poll_forever(state, stop, **kwargs):
+    while not stop.is_set():
+        try:
+            for flight, others in polling_instance(**kwargs):
+                state.set(flight, others)
+                if stop.is_set():
+                    return
+        except (Exception, SystemExit):
+            logging.exception("Polling failed, retrying in 5 s")
+            stop.wait(5)
+
+def draw_info(display, flight, available_logos, a_lat, a_lon):
+    icao = flight["flight"][:3]
+    logo = f"assets/{icao}.txt" if f"{icao}.txt" in available_logos else "assets/plane_icon.txt"
+    display.add_bytes_image(logo, position=(1, 1))
+    display.add_text(flight["flight"], position=(34, 2), font="small")
+    display.add_text(flight.get("t", ""), position=(34, 10), colour="grey", font="small")
+    display.add_text(flight.get("route", ""), position=(34, 18), colour="white", font="small")
+    display.add_text(f'{flight["alt_baro"]} ft', position=(2, 36), colour="yellow", font="normal")
+
+    dist = calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)
+    display.add_text(f'{dist} km, {flight.get("heading", "")}', position=(2, 46), colour="grey", font="small")
+
+    rate = flight.get("geom_rate") or flight.get("baro_rate") or 0
+    trend = "DES" if rate < -100 else "ASC" if rate > 100 else "LVL"
+    speed = flight.get("tas") or flight.get("gs") or 0
+    display.add_text(f'{round(speed)} kt, {trend}', position=(2, 54), colour="grey", font="small")
+
+def draw_map(display: Display, flight, others, start):
+    display.add_png_image("assets/map_yssy_64_0.6.png", (64,0))
+
 def run(display: Display) -> None:
     global callsign_logging
     def env(name, cast=str, default=None):
@@ -121,26 +205,41 @@ def run(display: Display) -> None:
     lat = env("TRACK_CENTER_LAT", float, env("AIRPORT_LAT", float))
     lon = env("TRACK_CENTER_LON", float, env("AIRPORT_LON", float))
     a_lat = env("AIRPORT_LAT", float)
-    a_lon =  env("AIRPORT_LON", float)
+    a_lon = env("AIRPORT_LON", float)
     radius = env("TRACK_RADIUS", int, 8)
     seconds = env("POLLING_SECONDS", float, 1)
     available_logos = os.listdir("assets")
     if (lat is None or lon is None or radius is None): raise ValueError("ENV NOT SET")
-    for flight in polling_instance(lat=lat, lon=lon, radius=radius, seconds=seconds, callsign_logging=callsign_logging):
-        display.clear()
-        if flight is None:
-            display.add_text("No flights!")
-        else:
-            icao = flight["flight"][:3]
-            logo_available = f"{icao}.txt" in available_logos
-            if logo_available: display.add_bytes_image(f"assets/{icao}.txt", position=(1,1))
-            display.add_text(flight["flight"], position=(34, 2), font="small")
-            display.add_text(flight["t"], position=(34, 10), colour="grey", font="small")
-            display.add_text(flight["route"], position=(34, 18), colour="white", font="small")
-            display.add_text(f'{flight["alt_baro"]} ft', position=(2, 36), colour="yellow", font="normal")
-            display.add_text(f'{calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)} km, {flight['heading']}', position=(2, 46), colour="grey", font="small")
-            display.add_text(f'{flight['tas']} km, {"DES" if flight['geom_rate'] < -100 else "ASC" if flight['geom_rate'] > 100 else "LVL"}', position=(2, 54), colour="grey", font="small")
-        display.show()
+
+    state, stop = FlightState(), threading.Event()
+    threading.Thread(
+        target=poll_forever, args=(state, stop), name="poller", daemon=True,
+        kwargs=dict(lat=lat, lon=lon, radius=radius, seconds=seconds,
+                    callsign_logging=callsign_logging),
+    ).start()
+
+    try:
+        while True:
+            start = time.monotonic()
+            flight, others, seen = state.get()
+
+            display.clear()
+            if seen == 0:
+                display.add_text("Searching...")
+            elif flight is None:
+                display.add_text("No flights!")
+            else:
+                draw_info(display, flight, available_logos, a_lat, a_lon)
+                draw_map(display, flight, others, start)
+            if seen and start - seen > STALE_AFTER:
+                display.add_text("NO DATA", position=(100, 0), colour="red", font="small")
+            display.show()
+
+            time.sleep(max(0, 1 / FPS - (time.monotonic() - start)))
+    except KeyboardInterrupt:
+        stop.set()
+    except KeyError:
+        sleep(10)
 
 def main() -> None:
     os.environ["VERSION"] = version("flightboard")

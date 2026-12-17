@@ -5,6 +5,7 @@ import logging
 import re
 import os
 from PIL import Image, ImageDraw, ImageFont
+from functools import lru_cache
 
 FONTS = {"small": ImageFont.load("assets/fonts/4x6.pil"),
          "normal": ImageFont.load("assets/fonts/5x7.pil")}
@@ -20,7 +21,16 @@ class Display:
         show_refresh_rate: bool = True,
         brightness: int = 25,
         pwm_bits: int = 7,
-        pwm_lsb_nanoseconds: int = 100
+        pwm_lsb_nanoseconds: int = 100,
+        pwm_dither_bits: int = 1,
+        gpio_slowdown: int = 2,
+        hardware_mapping: str = "regular",
+        row_address_type: int = 0,
+        multiplexing: int = 0,
+        scan_mode: int = 0,
+        led_rgb_sequence: str = "RGB",
+        panel_type: str | None = None,
+        inverse_colors: bool = False
     ):
         self.output = output
         self.pins = pins
@@ -41,7 +51,7 @@ class Display:
             # single matrix
             options.chain_length = 1
             options.parallel = 1
-            options.hardware_mapping = "regular"
+            options.hardware_mapping = hardware_mapping
 
             # optional, False means better performance but requires you to use sudo/root to run, True avoids sudo but may lead to worse performance
             options.disable_hardware_pulsing = not hardware_pulsing
@@ -51,12 +61,17 @@ class Display:
 
             # display settings
             options.brightness = brightness
-            options.gpio_slowdown = 2
-            options.row_address_type = 0
+            options.gpio_slowdown = gpio_slowdown
+            options.row_address_type = row_address_type
+            options.multiplexing = multiplexing
+            options.scan_mode = scan_mode
+            options.led_rgb_sequence = led_rgb_sequence
+            options.inverse_colors = inverse_colors
+            if panel_type is not None: options.panel_type = panel_type
 
             options.pwm_bits = pwm_bits
             options.pwm_lsb_nanoseconds = pwm_lsb_nanoseconds
-            options.pwm_dither_bits = 1
+            options.pwm_dither_bits = pwm_dither_bits
 
             # return to the original user after GPIO initialisation
             if os.geteuid() == 0 and "SUDO_UID" in os.environ:
@@ -81,6 +96,7 @@ class Display:
         elif (self.output == "hub75e"): self._draw.text(position, text, fill=colour, font=FONTS[font])
 
     @staticmethod
+    @lru_cache(maxsize=64)
     def _load_bitmap(path: str, rotation: float = 0) -> tuple[Image.Image, str]:
         with open(path, "r", encoding="utf-8") as f:
             colour = f.readline().strip()
@@ -110,6 +126,13 @@ class Display:
                 print("".join("█" if icon.getpixel((x, y)) else " " for x in range(icon.width)))
         elif (self.output == "ssd1306"): self._draw.bitmap(position, icon, fill="white")
         elif (self.output == "hub75e"): self._draw.bitmap(position, icon, fill=colour)
+
+    def add_png_image(self, file: str, position=(0, 0)):
+        with Image.open(file) as image:
+            if self.output == "ssd1306":
+                self._draw.bitmap(position, image.convert("1"), fill="white")
+            elif self.output == "hub75e":
+                self._buffer.paste(image.convert("RGB"), position)
     
     def show(self):
         # not needed for terminal

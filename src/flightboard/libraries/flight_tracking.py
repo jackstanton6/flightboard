@@ -66,13 +66,14 @@ def polling_instance(lat, lon, radius, seconds, callsign_logging: bool = False):
         if callsign_logging: 
             with open("airlines.log", "a") as log: print(strftime("%Y-%m-%dT%H:%M:%S%z"), *(f["flight"].strip()[:3] for f in flights), file=log)
         if len(flights) == 0:
-            yield None
+            yield None, []
         else:
-            flight = flights[0]
-            flight["flight"] = flight["flight"].replace(" ", "")
+            for f in flights:
+                f["flight"] = f["flight"].replace(" ", "")
+            flight, others = flights[0], flights[1:]
             flight["route"] = get_route(flight["flight"], icao=False)
             flight['heading'] = get_heading(flight['dir'])
-            yield flight
+            yield flight, others
         current_hour = datetime.now().hour
         sleep(seconds if 6 <= current_hour < 23 else seconds * 5)
 
