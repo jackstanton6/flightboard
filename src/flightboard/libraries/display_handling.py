@@ -1,9 +1,13 @@
+import PIL.ImageFont
 from pickle import NONE
 from requests.compat import str
 import logging
 import re
 import os
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+FONTS = {"small": ImageFont.load("assets/fonts/4x6.pil"),
+         "normal": ImageFont.load("assets/fonts/5x7.pil")}
 
 class Display:
     def __init__(
@@ -13,7 +17,10 @@ class Display:
         size: tuple = (128,64),
         max_refresh: int | None = None,
         hardware_pulsing: bool = False,
-        show_refresh_rate: bool = True
+        show_refresh_rate: bool = True,
+        brightness: int = 25,
+        pwm_bits: int = 7,
+        pwm_lsb_nanoseconds: int = 100
     ):
         self.output = output
         self.pins = pins
@@ -43,12 +50,12 @@ class Display:
             if max_refresh is not None: options.limit_refresh_rate_hz = max_refresh
 
             # display settings
-            options.brightness = 25
+            options.brightness = brightness
             options.gpio_slowdown = 2
             options.row_address_type = 0
 
-            options.pwm_bits = 7
-            options.pwm_lsb_nanoseconds = 100
+            options.pwm_bits = pwm_bits
+            options.pwm_lsb_nanoseconds = pwm_lsb_nanoseconds
             options.pwm_dither_bits = 1
 
             # return to the original user after GPIO initialisation
@@ -68,10 +75,10 @@ class Display:
         if (self.output == "terminal"): print("\033c", end="", flush=True)
         elif (self.output in ("ssd1306", "hub75e")): self._draw.rectangle([(0, 0), self.size], fill="black")
     
-    def add_text(self, text: str, position = (0,0), colour: str ="white"):
+    def add_text(self, text: str, position = (0,0), colour: str ="white", font: str = "normal"):
         if (self.output == "terminal"): print(text)
         elif (self.output == "ssd1306"): self._draw.text(position, text, fill="white")
-        elif (self.output == "hub75e"): self._draw.text(position, text, fill=colour)
+        elif (self.output == "hub75e"): self._draw.text(position, text, fill=colour, font=FONTS[font])
 
     @staticmethod
     def _load_bitmap(path: str, rotation: float = 0) -> tuple[Image.Image, str]:
