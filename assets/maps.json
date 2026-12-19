@@ -1,0 +1,41 @@
+[
+  {
+    "file": "map_yssy_64_0.3.png",
+    "km_px": 0.3,
+    "center_lat": -33.945639,
+    "center_lon": 151.193926,
+    "width": 64,
+    "height": 64,
+    "scale_km": 5,
+    "yssy_px": [
+      26,
+      30
+    ]
+  },
+  {
+    "file": "map_yssy_64_0.6.png",
+    "km_px": 0.6,
+    "center_lat": -33.940213,
+    "center_lon": 151.200421,
+    "width": 64,
+    "height": 64,
+    "scale_km": 10,
+    "yssy_px": [
+      28,
+      32
+    ]
+  },
+  {
+    "file": "map_yssy_64_1.2.png",
+    "km_px": 1.2,
+    "center_lat": -33.940213,
+    "center_lon": 151.070485,
+    "width": 64,
+    "height": 64,
+    "scale_km": 20,
+    "yssy_px": [
+      40,
+      32
+    ]
+  }
+]

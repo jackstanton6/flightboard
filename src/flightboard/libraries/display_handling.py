@@ -127,12 +127,22 @@ class Display:
         elif (self.output == "ssd1306"): self._draw.bitmap(position, icon, fill="white")
         elif (self.output == "hub75e"): self._draw.bitmap(position, icon, fill=colour)
 
+    @staticmethod
+    @lru_cache(maxsize=16)
+    def _load_png(path: str, mode: str) -> Image.Image:
+        # decode each PNG once, not every frame
+        with Image.open(path) as image:
+            return image.convert(mode)
+
     def add_png_image(self, file: str, position=(0, 0)):
-        with Image.open(file) as image:
-            if self.output == "ssd1306":
-                self._draw.bitmap(position, image.convert("1"), fill="white")
-            elif self.output == "hub75e":
-                self._buffer.paste(image.convert("RGB"), position)
+        if self.output == "ssd1306":
+            self._draw.bitmap(position, self._load_png(file, "1"), fill="white")
+        elif self.output == "hub75e":
+            self._buffer.paste(self._load_png(file, "RGB"), position)
+
+    def add_pixel(self, position, colour: str = "white"):
+        if self.output == "ssd1306": self._draw.point(position, fill="white")
+        elif self.output == "hub75e": self._draw.point(position, fill=colour)
     
     def show(self):
         # not needed for terminal

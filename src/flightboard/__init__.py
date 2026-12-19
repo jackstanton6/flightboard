@@ -4,16 +4,20 @@ import argparse
 import requests
 import threading
 import time
+import json
+import math
 from logging.handlers import RotatingFileHandler
 from dotenv import load_dotenv
 from time import sleep
 from importlib.metadata import version
+from datetime import datetime
 from .libraries.display_handling import Display
 from .libraries.flight_tracking import polling_instance, calculate_distance_haversine
 
 callsign_logging = False
 FPS = 10
 STALE_AFTER = 20
+LEVELS = json.load(open("assets/maps.json"))
 
 class FlightState:
     def __init__(self):
@@ -46,6 +50,7 @@ def _int_range(lo: int, hi: int):
 def initialise() -> Display:
     global callsign_logging
     global FPS
+
     parser = argparse.ArgumentParser(description="flightboard options", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("-o", "--output", choices=["terminal", "ssd1306", "hub75e"], default="terminal", help="Where to display flight tracking info.")
     parser.add_argument("-s", "--show-refresh-rate", action="store_true", help="Shows the refresh rate of the HUB75E screen")
@@ -53,6 +58,7 @@ def initialise() -> Display:
     parser.add_argument("-p", "--pwm-bits", type=_int_range(1, 11), default=7, help="Set the PWM bits (1-11), lower values lead to higher refresh rates but can have worse colours")
     parser.add_argument("-l", "--pwm-lsb-nanoseconds", type=int, default=100, help="Set the LSB nanoseconds, can increase performance but lower quality/colour")
     parser.add_argument("-b", "--brightness", type=_int_range(1, 100), default=25, help="Brightness as a percentage (1-100)")
+    parser.add_argument("-f", "--fps", type=int, default=10, help="Frames per second to render at")
     parser.add_argument("--pwm-dither-bits", type=_int_range(0, 2), default=1, help="Time dithering of the lower PWM bits (0-2), higher values raise the refresh rate at the cost of colour precision")
     parser.add_argument("--gpio-slowdown", type=_int_range(0, 5), default=2, help="Slow down GPIO writes for faster Pis or unstable panels (0-5)")
     parser.add_argument("--hardware-mapping", choices=["regular", "regular-pi1", "adafruit-hat", "adafruit-hat-pwm", "classic", "classic-pi1"], default="regular", help="GPIO wiring layout used by the panel")
@@ -62,13 +68,12 @@ def initialise() -> Display:
     parser.add_argument("--led-rgb-sequence", default="RGB", help="Colour order of the panel's LEDs, e.g. RGB, RBG, GRB")
     parser.add_argument("--panel-type", default=None, help="Panel driver chip that needs initialisation, e.g. FM6126A or FM6127")
     parser.add_argument("--inverse-colors", action="store_true", help="Invert colours, for panels with inverted logic")
-    parser.add_argument("-f", "--fps", type=int, default=10, help="Frames per second to render at")
     parser.add_argument("--no-hardware-pulsing", action="store_true", help="Disable hardware pulsing to run without sudo")
     parser.add_argument("--enable-response-logging", action="store_true", help="Enable logging all responses")
     parser.add_argument("--enable-callsign-logging", action="store_true", help="Enable logging all recorded callsigns")
     args = parser.parse_args()
-    callsign_logging = args.enable_callsign_logging
 
+    callsign_logging = args.enable_callsign_logging
     FPS = args.fps
     LOG_FILE = "flightboard.log"
 
@@ -138,7 +143,7 @@ def startup_sequence(display: Display) -> None:
     display.show()
 
     try:
-        response = requests.get("https://gist.githubusercontent.com/RuiSantosdotme/9e834367f02c198bc6474938e4e3bb0d/raw/de66b26a95fc2d0b7620a43b49e57607bd4348e3/url.txt")
+        response = requests.get("https://gist.githubusercontent.com/RuiSantosdotme/9e834367f02c198bc6474938e4e3bb0d/raw/de66b26a95fc2d0b7620a43b49e57607bd4348e3/url.txt", timeout=10)
         logging.info(f"Response code: {response.status_code}")
         logging.info(f"Response content: {response.content}")
     except Exception:
@@ -186,10 +191,30 @@ def draw_info(display, flight, available_logos, a_lat, a_lon):
     rate = flight.get("geom_rate") or flight.get("baro_rate") or 0
     trend = "DES" if rate < -100 else "ASC" if rate > 100 else "LVL"
     speed = flight.get("tas") or flight.get("gs") or 0
-    display.add_text(f'{round(speed)} kt, {trend}', position=(2, 54), colour="grey", font="small")
+    display.add_text(f'{datetime.now().strftime("%I:%M %p")}, {round(speed)} kt, {trend}', position=(2, 54), colour="grey", font="small")
+
+KM_PER_DEG_LAT = 111.32
 
 def draw_map(display: Display, flight, others, start):
-    display.add_png_image("assets/map_yssy_64_0.6.png", (64,0))
+    map_pos = (64, 0)
+    chosen_lv = next(
+        (lv for lv in LEVELS
+         if calculate_distance_haversine(flight["lat"], flight["lon"], lv["center_lat"], lv["center_lon"]) < lv["km_px"] * 31),
+        None,
+    )
+    if chosen_lv is None:
+        display.add_png_image("assets/map_yssy_64_0.6.png", map_pos)
+        return
+
+    lv = chosen_lv
+    display.add_png_image(f"assets/{lv['file']}", map_pos)
+
+    dx_km = (flight["lon"] - lv["center_lon"]) * KM_PER_DEG_LAT * math.cos(math.radians(lv["center_lat"]))
+    dy_km = (flight["lat"] - lv["center_lat"]) * KM_PER_DEG_LAT
+    plane_x = lv["width"] // 2 + round(dx_km / lv["km_px"])
+    plane_y = lv["height"] // 2 - round(dy_km / lv["km_px"])
+    if 0 <= plane_x < lv["width"] and 0 <= plane_y < lv["height"]:
+        display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y), colour="white")
 
 def run(display: Display) -> None:
     global callsign_logging
@@ -227,7 +252,9 @@ def run(display: Display) -> None:
             if seen == 0:
                 display.add_text("Searching...")
             elif flight is None:
-                display.add_text("No flights!")
+                display.add_text("No flights!", (1,1))
+                display.add_text(f"{datetime.now().strftime("%I:%M %p")}", position=(2, 54), colour="grey")
+                display.add_png_image("assets/map_yssy_64_0.6.png", (64,0))
             else:
                 draw_info(display, flight, available_logos, a_lat, a_lon)
                 draw_map(display, flight, others, start)
@@ -238,8 +265,10 @@ def run(display: Display) -> None:
             time.sleep(max(0, 1 / FPS - (time.monotonic() - start)))
     except KeyboardInterrupt:
         stop.set()
-    except KeyError:
-        sleep(10)
+    except Exception:
+        stop.set()
+        logging.exception("Render loop crashed")
+        raise
 
 def main() -> None:
     os.environ["VERSION"] = version("flightboard")
