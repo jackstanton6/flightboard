@@ -231,7 +231,7 @@ def draw_map(display: Display, flight, others, start):
             if arrow: display.add_arrow((map_pos[0] + plane_x, map_pos[1] + plane_y), flight.get("track"), colour="white", size=3)
             else:
                 display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y), colour="grey")
-                rad = math.radians(flight['nav_heading'])
+                rad = math.radians(flight.get("mag_heading", 0))
                 display.add_pixel((map_pos[0] + plane_x + round(math.sin(rad)), map_pos[1] + plane_y + round(math.cos(rad))), colour="grey")
 
     draw_plane(flight)
