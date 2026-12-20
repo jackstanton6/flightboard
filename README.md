@@ -126,6 +126,7 @@ Run `uv run flightboard --help` to see every option with its default.
 | `-f` | `--fps` | `10` | Frames per second to render at |
 | | `--enable-response-logging` | off | Log all API responses to `flightboard.log`; can lower refresh rates |
 | | `--enable-callsign-logging` | off | Log every callsign seen |
+| | `--background` | off | Detach from the terminal and keep running after you log out; prints the PID to `kill` it with. Errors still go to `flightboard.log` |
 
 ### HUB75E
 

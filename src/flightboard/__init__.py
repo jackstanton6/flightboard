@@ -71,7 +71,18 @@ def initialise() -> Display:
     parser.add_argument("--no-hardware-pulsing", action="store_true", help="Disable hardware pulsing to run without sudo")
     parser.add_argument("--enable-response-logging", action="store_true", help="Enable logging all responses")
     parser.add_argument("--enable-callsign-logging", action="store_true", help="Enable logging all recorded callsigns")
+    parser.add_argument("--background", action="store_true", help="Detach from the terminal and keep running in the background")
     args = parser.parse_args()
+
+    # Fork before Display is created: rgbmatrix's refresh thread wouldn't survive the fork
+    if args.background:
+        if pid := os.fork():
+            print(f"flightboard running in the background, stop it with: kill {pid}")
+            os._exit(0)
+        os.setsid()  # new session, so closing the terminal (SIGHUP) doesn't kill it
+        devnull = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(devnull, fd)
 
     callsign_logging = args.enable_callsign_logging
     FPS = args.fps
