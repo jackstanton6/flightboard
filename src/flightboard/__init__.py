@@ -182,7 +182,9 @@ def draw_info(display, flight, available_logos, a_lat, a_lon):
     display.add_bytes_image(logo, position=(1, 1))
     display.add_text(flight["flight"], position=(34, 2), font="small")
     display.add_text(flight.get("t", ""), position=(34, 10), colour="grey", font="small")
-    display.add_text(flight.get("route", ""), position=(34, 18), colour="white", font="small")
+    route = flight.get("route", "")
+    display.add_text(route, position=(34, 18), colour="white", font="small")
+    display.add_text(datetime.now().strftime("%I:%M%p"), position=(34, 26 if route != "" else 18), colour="grey", font="small")
     display.add_text(f'{flight["alt_baro"]} ft', position=(2, 36), colour="yellow", font="normal")
 
     dist = calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)
@@ -191,8 +193,8 @@ def draw_info(display, flight, available_logos, a_lat, a_lon):
     rate = flight.get("geom_rate") or flight.get("baro_rate") or 0
     trend = "DES" if rate < -100 else "ASC" if rate > 100 else "LVL"
     speed = flight.get("tas") or flight.get("gs") or 0
-    display.add_text(f'{datetime.now().strftime("%I:%M %p")}, {round(speed)} kt, {trend}', position=(2, 54), colour="grey", font="small")
-
+    display.add_text(f'{round(speed)} kt, {trend}', position=(2, 54), colour="grey", font="small")
+    
 KM_PER_DEG_LAT = 111.32
 
 def draw_map(display: Display, flight, others, start):
@@ -209,12 +211,20 @@ def draw_map(display: Display, flight, others, start):
     lv = chosen_lv
     display.add_png_image(f"assets/{lv['file']}", map_pos)
 
-    dx_km = (flight["lon"] - lv["center_lon"]) * KM_PER_DEG_LAT * math.cos(math.radians(lv["center_lat"]))
-    dy_km = (flight["lat"] - lv["center_lat"]) * KM_PER_DEG_LAT
-    plane_x = lv["width"] // 2 + round(dx_km / lv["km_px"])
-    plane_y = lv["height"] // 2 - round(dy_km / lv["km_px"])
-    if 0 <= plane_x < lv["width"] and 0 <= plane_y < lv["height"]:
-        display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y), colour="white")
+    def draw_plane(flight, arrow: bool = True):
+        dx_km = (flight["lon"] - lv["center_lon"]) * KM_PER_DEG_LAT * math.cos(math.radians(lv["center_lat"]))
+        dy_km = (flight["lat"] - lv["center_lat"]) * KM_PER_DEG_LAT
+        plane_x = lv["width"] // 2 + round(dx_km / lv["km_px"])
+        plane_y = lv["height"] // 2 - round(dy_km / lv["km_px"])
+        if 0 <= plane_x < lv["width"] and 0 <= plane_y < lv["height"]:
+            if arrow: display.add_arrow((map_pos[0] + plane_x, map_pos[1] + plane_y), flight.get("track"), colour="white", size=3)
+            else: 
+                display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y), colour="grey")
+                display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y - 1), colour="grey")
+
+    draw_plane(flight)
+    for o in others:
+        draw_plane(o, False)
 
 def run(display: Display) -> None:
     global callsign_logging

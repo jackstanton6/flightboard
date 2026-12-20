@@ -1,11 +1,9 @@
-import PIL.ImageFont
-from pickle import NONE
-from requests.compat import str
-import logging
 import re
 import os
+import math
 from PIL import Image, ImageDraw, ImageFont
 from functools import lru_cache
+from requests.compat import str
 
 FONTS = {"small": ImageFont.load("assets/fonts/4x6.pil"),
          "normal": ImageFont.load("assets/fonts/5x7.pil")}
@@ -143,6 +141,15 @@ class Display:
     def add_pixel(self, position, colour: str = "white"):
         if self.output == "ssd1306": self._draw.point(position, fill="white")
         elif self.output == "hub75e": self._draw.point(position, fill=colour)
+
+    def add_arrow(self, position, track, colour="white", size=3.5):
+        """Dart-shaped arrow centred on position, pointing along track (0 = north)."""
+        x, y = position
+        t = math.radians(track or 0)
+        shape = [(0, -size), (size * .8, size), (0, size * .4), (-size * .8, size)]
+        self._draw.polygon([(x + px * math.cos(t) - py * math.sin(t),
+                            y + px * math.sin(t) + py * math.cos(t)) for px, py in shape],
+                        fill=colour, outline=colour)
     
     def show(self):
         # not needed for terminal
