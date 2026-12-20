@@ -32,7 +32,7 @@ def get_flights_in_bounds(lat, lon, radius: int = 8) -> list:
 
     flights = sorted(
         (f for f in json.loads(response.content)["ac"]
-        if isinstance(f.get("alt_baro"), (int, float)) and f["alt_baro"] >= 200 and _is_airline(f)),
+        if isinstance(f.get("alt_baro"), (int, float)) and f["alt_baro"] >= 100 and _is_airline(f)),
         key=lambda flight: flight["dst"], reverse=False
     )
 

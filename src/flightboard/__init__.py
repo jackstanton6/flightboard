@@ -229,9 +229,10 @@ def draw_map(display: Display, flight, others, start):
         plane_y = lv["height"] // 2 - round(dy_km / lv["km_px"])
         if 0 <= plane_x < lv["width"] and 0 <= plane_y < lv["height"]:
             if arrow: display.add_arrow((map_pos[0] + plane_x, map_pos[1] + plane_y), flight.get("track"), colour="white", size=3)
-            else: 
+            else:
                 display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y), colour="grey")
-                display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y - 1), colour="grey")
+                rad = math.radians(flight['dir'])
+                display.add_pixel((map_pos[0] + plane_x + round(math.sin(rad)), map_pos[1] + plane_y + round(math.cos(rad))), colour="grey")
 
     draw_plane(flight)
     for o in others:
