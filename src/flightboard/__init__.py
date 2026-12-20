@@ -199,7 +199,7 @@ def draw_info(display, flight, available_logos, a_lat, a_lon):
     display.add_text(f'{flight["alt_baro"]} ft', position=(2, 36), colour="yellow", font="normal")
 
     dist = calculate_distance_haversine(flight["lat"], flight["lon"], a_lat, a_lon)
-    display.add_text(f'{dist} km, {flight.get("heading", "")}', position=(2, 46), colour="grey", font="small")
+    display.add_text(f'{dist} km, {flight.get("nav_heading", "")}', position=(2, 46), colour="grey", font="small")
 
     rate = flight.get("geom_rate") or flight.get("baro_rate") or 0
     trend = "DES" if rate < -100 else "ASC" if rate > 100 else "LVL"
@@ -231,7 +231,7 @@ def draw_map(display: Display, flight, others, start):
             if arrow: display.add_arrow((map_pos[0] + plane_x, map_pos[1] + plane_y), flight.get("track"), colour="white", size=3)
             else:
                 display.add_pixel((map_pos[0] + plane_x, map_pos[1] + plane_y), colour="grey")
-                rad = math.radians(flight['dir'])
+                rad = math.radians(flight['nav_heading'])
                 display.add_pixel((map_pos[0] + plane_x + round(math.sin(rad)), map_pos[1] + plane_y + round(math.cos(rad))), colour="grey")
 
     draw_plane(flight)

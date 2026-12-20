@@ -85,7 +85,7 @@ def polling_instance(lat, lon, radius, seconds, callsign_logging: bool = False):
                 f["flight"] = f["flight"].replace(" ", "")
             flight, others = flights[0], flights[1:]
             flight["route"] = get_route(flight["flight"], icao=False)
-            flight['heading'] = get_heading(flight['dir'])
+            flight['heading'] = get_heading(flight['nav_heading'])
             yield flight, others
         current_hour = datetime.now().hour
         sleep(seconds if 6 <= current_hour < 23 else seconds * 5)
