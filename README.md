@@ -2,8 +2,6 @@
 
 A Python app to show nearby flight information via a Raspberry Pi. Built for a Raspberry Pi 3 Model B, but could work with all Pi models up to 4. Currently supports i2c ssd1306 and HUB75E screens, both only 128x64 variants as I built this as a hobby for my own materials. It could work on smaller or larger screens if you tweak the positioning of the text/logos.
 
-<img src="assets/IMG_3637.JPG" width=700/>
-
 ## Installing
 
 To use flightboard, you'll need to install relevant system libraries for the display libraries. This tutorial assumes you use a Debian based Pi OS with apt (Raspberry Pi OS uses this), so if that doesn't apply to you, double check your package manager has the relevant libraries. flightboard also uses uv for Python library management so ensure you have uv installed on your sysem.
