@@ -212,7 +212,7 @@ def draw_map(display: Display, flight, others, start):
     map_pos = (64, 0)
     chosen_lv = next(
         (lv for lv in LEVELS
-         if calculate_distance_haversine(flight["lat"], flight["lon"], lv["center_lat"], lv["center_lon"]) < lv["km_px"] * 31),
+         if calculate_distance_haversine(flight["lat"], flight["lon"], lv["center_lat"], lv["center_lon"]) < lv["km_px"] * 30),
         None,
     )
     if chosen_lv is None:

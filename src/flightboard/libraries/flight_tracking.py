@@ -12,6 +12,22 @@ ROUTE_CACHE = {}
 # one keep-alive connection per host, reused across polls instead of a new TLS handshake each time;
 # only the poller thread uses it
 SESSION = requests.Session()
+SESSION.headers.update({
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate",
+    "Connection": "keep-alive",
+    "Sec-Fetch-Dest": "empty",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Site": "cross-site",
+    "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": '"Windows"',
+})
 FALLBACK_RADIUS = 250
 FALLBACK_INTERVAL = 30  # seconds between wide-area fetches when nothing is nearby
 _fallback = {"flights": [], "fetched": None}
@@ -85,7 +101,7 @@ def polling_instance(lat, lon, radius, seconds, callsign_logging: bool = False):
                 f["flight"] = f["flight"].replace(" ", "")
             flight, others = flights[0], flights[1:]
             flight["route"] = get_route(flight["flight"], icao=False)
-            flight['heading'] = get_heading(flight['nav_heading'])
+            flight['heading'] = get_heading(flight.get("mag_heading", 180.0))
             yield flight, others
         current_hour = datetime.now().hour
         sleep(seconds if 6 <= current_hour < 23 else seconds * 5)
